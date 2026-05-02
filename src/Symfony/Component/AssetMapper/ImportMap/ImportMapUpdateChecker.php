@@ -23,6 +23,7 @@ class ImportMapUpdateChecker
     public function __construct(
         private readonly ImportMapConfigReader $importMapConfigReader,
         ?HttpClientInterface $httpClient = null,
+        private readonly int $dependencyCooldown = 0,
     ) {
         $this->httpClient = new BatchHttpClient($httpClient ?? HttpClient::create());
     }
@@ -48,7 +49,7 @@ class ImportMapUpdateChecker
                 continue;
             }
 
-            $responses[$entry->importName] = $this->httpClient->request('GET', \sprintf(self::URL_PACKAGE_METADATA, $entry->getPackageName()), ['headers' => ['Accept' => 'application/vnd.npm.install-v1+json']]);
+            $responses[$entry->importName] = $this->httpClient->request('GET', \sprintf(self::URL_PACKAGE_METADATA, $entry->getPackageName()), ['headers' => ['Accept' => 'application/vnd.npm.install-v2+json']]);
         }
 
         foreach ($responses as $importName => $response) {
@@ -58,7 +59,7 @@ class ImportMapUpdateChecker
             }
             $updateInfo = new PackageUpdateInfo($entry->getPackageName(), $entry->version);
             try {
-                $updateInfo->latestVersion = json_decode($response->getContent(), true)['dist-tags']['latest'];
+                $updateInfo->latestVersion = $this->getLatestVersion($response->getContent());
                 $updateInfo->updateType = $this->getUpdateType($updateInfo->currentVersion, $updateInfo->latestVersion);
             } catch (\Exception $e) {
                 throw new \RuntimeException(\sprintf('Unable to get latest version for package "%s".', $entry->getPackageName()), 0, $e);
@@ -67,6 +68,25 @@ class ImportMapUpdateChecker
         }
 
         return $updateInfos;
+    }
+
+    private function getLatestVersion(string $response): string
+    {
+        $json = json_decode($response, true);
+        if (0 == $this->dependencyCooldown) {
+            return $json['dist-tags']['latest'];
+        }
+        $cooldown = new \DateTimeImmutable($this->dependencyCooldown.' days ago');
+        $versions = $json['time'];
+        unset($versions['created']);
+        unset($versions['modified']);
+        uksort($versions, version_compare(...));
+        foreach (array_reverse($versions) as $version => $timestamp) {
+            if (new \DateTimeImmutable($timestamp) < $cooldown) {
+                return $version;
+            }
+        }
+        throw new \RuntimeException('No version found with the configured dependency cooldown.');
     }
 
     private function getVersionPart(string $version, int $part): ?string

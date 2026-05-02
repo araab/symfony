@@ -176,6 +176,7 @@ return static function (ContainerConfigurator $container) {
                 service('asset_mapper.importmap.config_reader'),
                 service('asset_mapper.importmap.remote_package_downloader'),
                 service('asset_mapper.importmap.resolver'),
+                service('asset_mapper.importmap.update_checker'),
             ])
         ->alias(ImportMapManager::class, 'asset_mapper.importmap.manager')
 
@@ -226,6 +227,7 @@ return static function (ContainerConfigurator $container) {
         ->args([
             service('asset_mapper.importmap.config_reader'),
             service('asset_mapper.http_client'),
+            abstract_arg('dependency cooldown'),
         ])
 
         ->set('asset_mapper.importmap.command.require', ImportMapRequireCommand::class)

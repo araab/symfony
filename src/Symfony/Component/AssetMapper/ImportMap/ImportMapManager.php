@@ -28,6 +28,7 @@ class ImportMapManager
         private readonly ImportMapConfigReader $importMapConfigReader,
         private readonly RemotePackageDownloader $packageDownloader,
         private readonly PackageResolverInterface $resolver,
+        private readonly ImportMapUpdateChecker $importMapUpdateChecker,
     ) {
     }
 
@@ -102,6 +103,7 @@ class ImportMapManager
         }
 
         if ($update) {
+            $updates = $this->importMapUpdateChecker->getAvailableUpdates();
             foreach ($currentEntries as $entry) {
                 $importName = $entry->importName;
                 if (!$entry->isRemotePackage() || ($packagesToUpdate && !\in_array($importName, $packagesToUpdate, true))) {
@@ -110,7 +112,7 @@ class ImportMapManager
 
                 $packagesToRequire[] = new PackageRequireOptions(
                     $entry->packageModuleSpecifier,
-                    null,
+                    $updates[$importName]->latestVersion,
                     $importName,
                     null,
                     $entry->isEntrypoint,

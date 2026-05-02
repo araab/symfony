@@ -1561,6 +1561,9 @@ class FrameworkExtension extends Extension
             ->replaceArgument(4, $config['importmap_script_attributes'])
         ;
 
+        $container->getDefinition('asset_mapper.importmap.update_checker')
+            ->setArgument(2, $config['dependency_cooldown']);
+
         if (interface_exists(CompressorInterface::class)) {
             $compressors = [];
             foreach ($config['precompress']['formats'] as $format) {
